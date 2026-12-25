@@ -31,6 +31,8 @@ label{display:flex;justify-content:space-between;align-items:center;gap:10px;mar
 <h2>인건비</h2><div class="chips"><button id="lon">넣기</button></div>
 <label id="lbox">이 제품 1개 인건비 (원)<input id="lab" type="number" inputmode="numeric"></label>
 <div class="res" aria-live="polite"><div class="mu">추천 판매가</div><div class="big" id="price"></div><div class="mu" id="detail"></div></div>
+<div class="res"><div id="pl"></div><button id="cp" style="margin-top:8px">가격표 복사</button> <span class="mu" id="cpm"></span></div>
+<button id="undo" style="display:none;margin-top:12px">↩ 방금 삭제 되돌리기</button>
 <details id="set"><summary>내 가격 설정 (처음 한 번만)</summary>
 <div class="mu">처음 값은 예시예요. 내 값으로 바꾸면 자동 저장돼요.</div>
 <h2>공통</h2><div id="common"></div>
@@ -52,13 +54,19 @@ const old=JSON.parse(localStorage.getItem("fabric-price-v1"));(old&&old.lib||[])
 const persist=()=>{try{localStorage.setItem(K,JSON.stringify(d))}catch(e){}};
 function labor(){$("lon").setAttribute("aria-pressed",!!d.lon);$("lbox").style.display=d.lon?"flex":"none";$("lab").value=d.prods[d.p].lab}
 $("lon").onclick=()=>{d.lon=!d.lon;labor();calc()};$("lab").oninput=()=>{d.prods[d.p].lab=$("lab").value;calc()};
+function priceOf(p,z){const c=d.c,r=(num(c.fee)+num(c.margin))/100;if(!num(c.width)||r>=1)return null;
+const fab=(num(c.outer)+num(c.lining))*num(z.w)*num(z.h)/(num(c.width)*90)*(1+num(c.loss)/100),sub=d.parts.reduce((a,[n,v])=>a+(p.s.includes(n)?num(v):0),0);return Math.ceil(Math.round((fab+sub+(d.lon?num(p.lab):0))/(1-r))/100)*100}
+function table(){const p=d.prods[d.p];$("pl").textContent="";[p.n+" 가격표",...p.sizes.map(z=>{const v=priceOf(p,z);return z.n+"  "+(v===null?"-":won(v))})].forEach((t,i)=>{const e=document.createElement(i?"div":"b");e.textContent=t;$("pl").append(e)});$("cpm").textContent=""}
+$("cp").onclick=()=>{const p=d.prods[d.p],t=[p.n+" 가격표",...p.sizes.map(z=>{const v=priceOf(p,z);return z.n+" "+(v===null?"-":won(v))})].join("\n"),fail=()=>$("cpm").textContent="복사 실패 · 길게 눌러 복사해 주세요";try{navigator.clipboard.writeText(t).then(()=>$("cpm").textContent="복사됐어요",fail)}catch(e){fail()}};
+let back=null;const keep=()=>{back=JSON.stringify(d);$("undo").style.display="block"};
+$("undo").onclick=()=>{if(!back)return;d=JSON.parse(back);back=null;$("undo").style.display="none";top_();fields()};
 function calc(){const c=d.c,p=d.prods[d.p],z=p.sizes[p.z];
 const fab=num(c.width)?(num(c.outer)+num(c.lining))*num(z.w)*num(z.h)/(num(c.width)*90)*(1+num(c.loss)/100):0;
 const sub=d.parts.reduce((a,[n,v])=>a+(p.s.includes(n)?num(v):0),0),lab=d.lon?num(p.lab):0,cost=fab+sub+lab,r=(num(c.fee)+num(c.margin))/100;
 $("price").textContent=r<1?won(Math.ceil(Math.round(cost/(1-r))/100)*100):"수수료+이윤을 확인";
-$("detail").textContent=`원단 ${won(fab)} · 부자재 ${won(sub)} · 인건비 ${d.lon?won(lab):"제외"}`+(num(c.fee)<100?` · 최저 ${won(Math.ceil(Math.round(cost/(1-num(c.fee)/100))/100)*100)}`:"");persist()}
+$("detail").textContent=`원단 ${won(fab)} · 부자재 ${won(sub)} · 인건비 ${d.lon?won(lab):"제외"}`+(num(c.fee)<100?` · 최저 ${won(Math.ceil(Math.round(cost/(1-num(c.fee)/100))/100)*100)}`:"");table();persist()}
 let delMode=null;
-function remove(id,i){const p=d.prods[d.p];if(id==="prod"){if(d.prods.length<2)return;d.prods.splice(i,1);if(i<d.p||d.p>=d.prods.length)d.p--}else if(id==="size"){if(p.sizes.length<2)return;p.sizes.splice(i,1);if(i<p.z||p.z>=p.sizes.length)p.z--}else{const n=d.parts[i][0];d.parts.splice(i,1);d.prods.forEach(q=>q.s=q.s.filter(x=>x!==n))}}
+function remove(id,i){const p=d.prods[d.p];if(id==="prod"){if(d.prods.length<2)return;keep();d.prods.splice(i,1);if(i<d.p||d.p>=d.prods.length)d.p--}else if(id==="size"){if(p.sizes.length<2)return;keep();p.sizes.splice(i,1);if(i<p.z||p.z>=p.sizes.length)p.z--}else{keep();const n=d.parts[i][0];d.parts.splice(i,1);d.prods.forEach(q=>q.s=q.s.filter(x=>x!==n))}}
 function chips(el,names,on,click,add){el.textContent="";const mk=(t,pr,f)=>{const b=document.createElement("button");b.textContent=t;if(pr!==null)b.setAttribute("aria-pressed",pr);b.onclick=f;el.append(b)};
 const del=delMode===el.id;names.forEach((n,i)=>mk(del?n+" ✕":n,on(i),()=>{if(del){remove(el.id,i);top_();fields()}else{click(i);top_();if(el.id!=="sub")fields()}}));if(!del)mk("+ 추가",null,()=>openForm(add));mk(del?"삭제 끝":"삭제",null,()=>{delMode=del?null:el.id;["fp","fz","fs"].forEach(x=>$(x).classList.remove("open"));top_()})}
 function openForm(id){const f=$(id),was=f.classList.contains("open");["fp","fz","fs"].forEach(i=>$(i).classList.remove("open"));if(was)return;f.classList.add("open");
@@ -70,13 +78,13 @@ function fields(){["common","one","parts"].forEach(i=>$(i).textContent="");const
 [["겉감 1마 (원)","outer"],["안감 1마 (원)","lining"],["원단 폭 (cm)","width"],["자투리 손실 (%)","loss"],["판매 수수료 (%)","fee"],["남길 이윤 (%)","margin"]].forEach(([t,k])=>field($("common"),t,c,k));
 $("pt").textContent=p.n+" · "+z.n;field($("one"),"제품 이름",p,"n","text",top_);field($("one"),"크기 이름",z,"n","text",top_);
 [["재단 가로 (cm)","w"],["재단 세로 (cm)","h"]].forEach(([t,k])=>field($("one"),t,z,k));
-d.parts.forEach((x,i)=>{const l=field($("parts"),x[0],x,1),b=document.createElement("button");b.textContent="✕";b.className="del";b.setAttribute("aria-label",x[0]+" 삭제");b.onclick=e=>{e.preventDefault();d.parts.splice(i,1);d.prods.forEach(q=>q.s=q.s.filter(n=>n!==x[0]));top_();fields()};l.append(b)})}
+d.parts.forEach((x,i)=>{const l=field($("parts"),x[0],x,1),b=document.createElement("button");b.textContent="✕";b.className="del";b.setAttribute("aria-label",x[0]+" 삭제");b.onclick=e=>{e.preventDefault();keep();d.parts.splice(i,1);d.prods.forEach(q=>q.s=q.s.filter(n=>n!==x[0]));top_();fields()};l.append(b)})}
 function done(){["fp","fz","fs"].forEach(i=>$(i).classList.remove("open"));top_();fields()}
 $("pok").onclick=()=>{const n=$("pn").value.trim();if(!n)return;const q=JSON.parse(JSON.stringify(d.prods[d.p]));q.n=n;d.prods.push(q);d.p=d.prods.length-1;$("pn").value="";done()};
-$("zok").onclick=()=>{const n=$("zn").value.trim();if(!n)return;const p=d.prods[d.p];p.sizes.push({n,w:$("zw").value,h:$("zh").value});p.z=p.sizes.length-1;done()};
+$("zok").onclick=()=>{const n=$("zn").value.trim();if(!n||!num($("zw").value)||!num($("zh").value))return;const p=d.prods[d.p];p.sizes.push({n,w:$("zw").value,h:$("zh").value});p.z=p.sizes.length-1;done()};
 $("sok").onclick=()=>{const n=$("sn").value.trim();if(!n||d.parts.some(x=>x[0]===n))return;d.parts.push([n,num($("sv").value)]);d.prods[d.p].s.push(n);$("sn").value=$("sv").value="";done()};
-$("dp").onclick=()=>{if(d.prods.length<2)return;d.prods.splice(d.p,1);d.p=0;done()};
-$("dz").onclick=()=>{const p=d.prods[d.p];if(p.sizes.length<2)return;p.sizes.splice(p.z,1);p.z=0;done()};
+$("dp").onclick=()=>{if(d.prods.length<2)return;keep();d.prods.splice(d.p,1);d.p=0;done()};
+$("dz").onclick=()=>{const p=d.prods[d.p];if(p.sizes.length<2)return;keep();p.sizes.splice(p.z,1);p.z=0;done()};
 function start(h){load();if(h&&h.d)d=upgrade(h.d);top_();fields();if(h&&h.open)$("set").open=true}
 window.claude?.hot?.snapshot?.(()=>({d,open:$("set").open}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
