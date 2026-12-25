@@ -25,9 +25,11 @@ label{display:flex;justify-content:space-between;align-items:center;gap:10px;mar
 <h2>제품</h2><div class="chips" id="prod"></div>
 <div class="add" id="fp"><label>제품 이름<input id="pn" type="text"></label><button id="pok">제품 추가</button></div>
 <h2>크기</h2><div class="chips" id="size"></div>
-<div class="add" id="fz"><label>크기 이름<input id="zn" type="text"></label><label>재단 가로 (cm)<input id="zw" type="number" inputmode="decimal"></label><label>재단 세로 (cm)<input id="zh" type="number" inputmode="decimal"></label><label>작업시간 (분)<input id="zm" type="number" inputmode="decimal"></label><button id="zok">크기 추가</button></div>
+<div class="add" id="fz"><label>크기 이름<input id="zn" type="text"></label><label>재단 가로 (cm)<input id="zw" type="number" inputmode="decimal"></label><label>재단 세로 (cm)<input id="zh" type="number" inputmode="decimal"></label><button id="zok">크기 추가</button></div>
 <h2>부자재</h2><div class="chips" id="sub"></div>
 <div class="add" id="fs"><label>부자재 이름<input id="sn" type="text"></label><label>1개 값 (원)<input id="sv" type="number" inputmode="decimal"></label><button id="sok">부자재 추가</button></div>
+<h2>인건비</h2><div class="chips"><button id="lon">넣기</button></div>
+<label id="lbox">이 제품 1개 인건비 (원)<input id="lab" type="number" inputmode="numeric"></label>
 <div class="res" aria-live="polite"><div class="mu">추천 판매가</div><div class="big" id="price"></div><div class="mu" id="detail"></div></div>
 <details id="set"><summary>내 가격 설정 (처음 한 번만)</summary>
 <div class="mu">처음 값은 예시예요. 내 값으로 바꾸면 자동 저장돼요.</div>
@@ -39,36 +41,39 @@ label{display:flex;justify-content:space-between;align-items:center;gap:10px;mar
 <script>
 const $=i=>document.getElementById(i),K="fabric-price-v3",num=v=>Math.max(0,parseFloat(v)||0),won=v=>Math.round(v).toLocaleString("ko-KR")+"원";
 const SIZES=[["작게",.7,.85],["보통",1,1],["크게",1.4,1.2]];
-function upgrade(v){v.prods.forEach(p=>{if(p.sizes)return;p.sizes=SIZES.map(([n,a,t])=>{const k=Math.sqrt(a),r=x=>Math.round(num(x)*10)/10;return{n,w:r(num(p.w)*k),h:r(num(p.h)*k),m:r(num(p.m)*t)}});p.z=v.z??1;delete p.w;delete p.h;delete p.m});delete v.z;return v}
-const DEF={c:{outer:12000,lining:6000,width:110,loss:15,wage:10700,fee:10,margin:20},
+const LAB={"동전지갑":5000,"파우치":7000,"에코백":10000,"토트백":15000,"크로스백":20000};
+function upgrade(v){v.prods.forEach(p=>{if(p.sizes)return;p.sizes=SIZES.map(([n,a])=>{const k=Math.sqrt(a),r=x=>Math.round(num(x)*10)/10;return{n,w:r(num(p.w)*k),h:r(num(p.h)*k)}});p.z=v.z??1;delete p.w;delete p.h});v.prods.forEach(p=>{p.sizes.forEach(z=>delete z.m);delete p.m;if(p.lab===undefined)p.lab=LAB[p.n]??0});delete v.z;delete v.c.wage;return v}
+const DEF={c:{outer:12000,lining:6000,width:110,loss:15,fee:10,margin:20},
 parts:[["지퍼",500],["프레임",1200],["가방끈",2000],["스냅단추",200],["라벨",200],["포장",300]],
 prods:[{n:"동전지갑",w:30,h:15,m:30,s:["프레임","라벨","포장"]},{n:"파우치",w:50,h:25,m:40,s:["지퍼","라벨","포장"]},{n:"에코백",w:90,h:45,m:60,s:["라벨","포장"]},{n:"토트백",w:100,h:50,m:90,s:["스냅단추","라벨","포장"]},{n:"크로스백",w:80,h:45,m:120,s:["지퍼","가방끈","라벨","포장"]}],p:0};
 let d=upgrade(JSON.parse(JSON.stringify(DEF)));
 function load(){try{const v=JSON.parse(localStorage.getItem(K));if(v&&v.prods)return d=upgrade(v);
 const old=JSON.parse(localStorage.getItem("fabric-price-v1"));(old&&old.lib||[]).forEach(m=>{if(!m.name||!num(m.qty))return;const u=num(m.price)/num(m.qty),x=d.parts.find(p=>p[0]===m.name);x?x[1]=u:d.parts.push([m.name,u])})}catch(e){}}
 const persist=()=>{try{localStorage.setItem(K,JSON.stringify(d))}catch(e){}};
+function labor(){$("lon").setAttribute("aria-pressed",!!d.lon);$("lbox").style.display=d.lon?"flex":"none";$("lab").value=d.prods[d.p].lab}
+$("lon").onclick=()=>{d.lon=!d.lon;labor();calc()};$("lab").oninput=()=>{d.prods[d.p].lab=$("lab").value;calc()};
 function calc(){const c=d.c,p=d.prods[d.p],z=p.sizes[p.z];
 const fab=num(c.width)?(num(c.outer)+num(c.lining))*num(z.w)*num(z.h)/(num(c.width)*90)*(1+num(c.loss)/100):0;
-const sub=d.parts.reduce((a,[n,v])=>a+(p.s.includes(n)?num(v):0),0),lab=num(z.m)/60*num(c.wage),cost=fab+sub+lab,r=(num(c.fee)+num(c.margin))/100;
+const sub=d.parts.reduce((a,[n,v])=>a+(p.s.includes(n)?num(v):0),0),lab=d.lon?num(p.lab):0,cost=fab+sub+lab,r=(num(c.fee)+num(c.margin))/100;
 $("price").textContent=r<1?won(Math.ceil(Math.round(cost/(1-r))/100)*100):"수수료+이윤을 확인";
-$("detail").textContent=`원단 ${won(fab)} · 부자재 ${won(sub)} · 인건비 ${won(lab)}`+(num(c.fee)<100?` · 최저 ${won(Math.ceil(Math.round(cost/(1-num(c.fee)/100))/100)*100)}`:"");persist()}
+$("detail").textContent=`원단 ${won(fab)} · 부자재 ${won(sub)} · 인건비 ${d.lon?won(lab):"제외"}`+(num(c.fee)<100?` · 최저 ${won(Math.ceil(Math.round(cost/(1-num(c.fee)/100))/100)*100)}`:"");persist()}
 let delMode=null;
 function remove(id,i){const p=d.prods[d.p];if(id==="prod"){if(d.prods.length<2)return;d.prods.splice(i,1);if(i<d.p||d.p>=d.prods.length)d.p--}else if(id==="size"){if(p.sizes.length<2)return;p.sizes.splice(i,1);if(i<p.z||p.z>=p.sizes.length)p.z--}else{const n=d.parts[i][0];d.parts.splice(i,1);d.prods.forEach(q=>q.s=q.s.filter(x=>x!==n))}}
 function chips(el,names,on,click,add){el.textContent="";const mk=(t,pr,f)=>{const b=document.createElement("button");b.textContent=t;if(pr!==null)b.setAttribute("aria-pressed",pr);b.onclick=f;el.append(b)};
 const del=delMode===el.id;names.forEach((n,i)=>mk(del?n+" ✕":n,on(i),()=>{if(del){remove(el.id,i);top_();fields()}else{click(i);top_();if(el.id!=="sub")fields()}}));if(!del)mk("+ 추가",null,()=>openForm(add));mk(del?"삭제 끝":"삭제",null,()=>{delMode=del?null:el.id;["fp","fz","fs"].forEach(x=>$(x).classList.remove("open"));top_()})}
 function openForm(id){const f=$(id),was=f.classList.contains("open");["fp","fz","fs"].forEach(i=>$(i).classList.remove("open"));if(was)return;f.classList.add("open");
-if(id==="fz"){const p=d.prods[d.p],z=p.sizes[p.z];$("zn").value="";$("zw").value=z.w;$("zh").value=z.h;$("zm").value=z.m}}
+if(id==="fz"){const p=d.prods[d.p],z=p.sizes[p.z];$("zn").value="";$("zw").value=z.w;$("zh").value=z.h;}}
 function top_(){const p=d.prods[d.p];chips($("prod"),d.prods.map(x=>x.n),i=>i===d.p,i=>d.p=i,"fp");chips($("size"),p.sizes.map(x=>x.n),i=>i===p.z,i=>p.z=i,"fz");
-chips($("sub"),d.parts.map(x=>x[0]),i=>p.s.includes(d.parts[i][0]),i=>{const n=d.parts[i][0];p.s=p.s.includes(n)?p.s.filter(x=>x!==n):[...p.s,n]},"fs");calc()}
+chips($("sub"),d.parts.map(x=>x[0]),i=>p.s.includes(d.parts[i][0]),i=>{const n=d.parts[i][0];p.s=p.s.includes(n)?p.s.filter(x=>x!==n):[...p.s,n]},"fs");labor();calc()}
 function field(el,text,obj,key,type="number",after){const l=document.createElement("label");l.textContent=text;const e=document.createElement("input");e.type=type;if(type==="number")e.inputMode="decimal";e.value=obj[key];e.oninput=()=>{obj[key]=e.value;calc();if(after)after()};l.append(e);el.append(l);return l}
 function fields(){["common","one","parts"].forEach(i=>$(i).textContent="");const c=d.c,p=d.prods[d.p],z=p.sizes[p.z];
-[["겉감 1마 (원)","outer"],["안감 1마 (원)","lining"],["원단 폭 (cm)","width"],["자투리 손실 (%)","loss"],["시급 (원)","wage"],["판매 수수료 (%)","fee"],["남길 이윤 (%)","margin"]].forEach(([t,k])=>field($("common"),t,c,k));
+[["겉감 1마 (원)","outer"],["안감 1마 (원)","lining"],["원단 폭 (cm)","width"],["자투리 손실 (%)","loss"],["판매 수수료 (%)","fee"],["남길 이윤 (%)","margin"]].forEach(([t,k])=>field($("common"),t,c,k));
 $("pt").textContent=p.n+" · "+z.n;field($("one"),"제품 이름",p,"n","text",top_);field($("one"),"크기 이름",z,"n","text",top_);
-[["재단 가로 (cm)","w"],["재단 세로 (cm)","h"],["작업시간 (분)","m"]].forEach(([t,k])=>field($("one"),t,z,k));
+[["재단 가로 (cm)","w"],["재단 세로 (cm)","h"]].forEach(([t,k])=>field($("one"),t,z,k));
 d.parts.forEach((x,i)=>{const l=field($("parts"),x[0],x,1),b=document.createElement("button");b.textContent="✕";b.className="del";b.setAttribute("aria-label",x[0]+" 삭제");b.onclick=e=>{e.preventDefault();d.parts.splice(i,1);d.prods.forEach(q=>q.s=q.s.filter(n=>n!==x[0]));top_();fields()};l.append(b)})}
 function done(){["fp","fz","fs"].forEach(i=>$(i).classList.remove("open"));top_();fields()}
 $("pok").onclick=()=>{const n=$("pn").value.trim();if(!n)return;const q=JSON.parse(JSON.stringify(d.prods[d.p]));q.n=n;d.prods.push(q);d.p=d.prods.length-1;$("pn").value="";done()};
-$("zok").onclick=()=>{const n=$("zn").value.trim();if(!n)return;const p=d.prods[d.p];p.sizes.push({n,w:$("zw").value,h:$("zh").value,m:$("zm").value});p.z=p.sizes.length-1;done()};
+$("zok").onclick=()=>{const n=$("zn").value.trim();if(!n)return;const p=d.prods[d.p];p.sizes.push({n,w:$("zw").value,h:$("zh").value});p.z=p.sizes.length-1;done()};
 $("sok").onclick=()=>{const n=$("sn").value.trim();if(!n||d.parts.some(x=>x[0]===n))return;d.parts.push([n,num($("sv").value)]);d.prods[d.p].s.push(n);$("sn").value=$("sv").value="";done()};
 $("dp").onclick=()=>{if(d.prods.length<2)return;d.prods.splice(d.p,1);d.p=0;done()};
 $("dz").onclick=()=>{const p=d.prods[d.p];if(p.sizes.length<2)return;p.sizes.splice(p.z,1);p.z=0;done()};
