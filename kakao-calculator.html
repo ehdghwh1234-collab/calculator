@@ -30,9 +30,11 @@ label{display:flex;justify-content:space-between;align-items:center;gap:10px;mar
 <h2>부자재</h2><div class="chips" id="sub"></div>
 <div class="add" id="fs"><label>부자재 이름<input id="sn" type="text"></label><label>1개 값 (원)<input id="sv" type="number" inputmode="decimal"></label><button id="sok">부자재 추가</button></div>
 <div id="qtys"></div>
+<h2>판매처</h2><div class="chips" id="chan"></div>
+<div class="mu">수수료율은 예시예요. 설정의 "판매 수수료"에서 내 요율로 바꿔 주세요.</div>
 <h2>인건비</h2><div class="chips"><button id="lon">넣기</button></div>
 <label id="lbox">이 제품 1개 인건비 (원)<input id="lab" type="number" inputmode="numeric"></label>
-<div class="res" aria-live="polite"><div class="mu">추천 판매가</div><div class="big" id="price"></div><label>주문 수량 (개)<input id="qty" type="number" inputmode="numeric" value="1"></label><div id="total" style="font-weight:700;margin:6px 0"></div><div class="mu" id="detail"></div></div>
+<div class="res" aria-live="polite"><div class="mu">추천 판매가</div><div class="big" id="price"></div><label>주문 수량 (개)<input id="qty" type="number" inputmode="numeric" value="1"></label><div id="total" style="font-weight:700;margin:6px 0"></div><div id="profit" style="font-weight:700;margin:6px 0"></div><div class="mu" id="detail"></div></div>
 <div class="res"><div id="pl"></div><button id="cp" style="margin-top:8px">가격표 복사</button> <span class="mu" id="cpm"></span></div>
 <button id="undo" style="display:none;margin-top:12px">↩ 방금 삭제 되돌리기</button>
 <details id="set"><summary>내 가격 설정 (처음 한 번만)</summary>
@@ -41,13 +43,17 @@ label{display:flex;justify-content:space-between;align-items:center;gap:10px;mar
 <h2 id="pt"></h2><div id="one"></div>
 <button class="del" id="dz">선택한 크기 삭제</button> <button class="del" id="dp">선택한 제품 삭제</button>
 <h2>부자재 1개 값 (원)</h2><div id="parts"></div>
+<h2>백업 · 다른 휴대폰으로 옮기기</h2>
+<button id="bk">백업 복사</button> <button id="rs">붙여넣은 값 복원</button>
+<textarea id="bt" rows="3" aria-label="백업 내용" placeholder="백업 내용을 여기에 붙여넣기" style="width:100%;margin-top:8px;font:14px monospace;background:var(--bg);color:var(--tx);border:1px solid var(--ln);border-radius:8px"></textarea>
+<div class="mu" id="bm">백업 내용은 카톡 "나에게 보내기"에 저장해 두면 좋아요.</div>
 </details>
 <script>
 const $=i=>document.getElementById(i),K="fabric-price-v3",num=v=>Math.max(0,parseFloat(v)||0),won=v=>Math.round(v).toLocaleString("ko-KR")+"원";
 const SIZES=[["작게",.7,.85],["보통",1,1],["크게",1.4,1.2]];
 const LAB={"동전지갑":5000,"파우치":7000,"에코백":10000,"토트백":15000,"크로스백":20000};
-function upgrade(v){v.prods.forEach(p=>{if(p.sizes)return;p.sizes=SIZES.map(([n,a])=>{const k=Math.sqrt(a),r=x=>Math.round(num(x)*10)/10;return{n,w:r(num(p.w)*k),h:r(num(p.h)*k)}});p.z=v.z??1;delete p.w;delete p.h});v.prods.forEach(p=>{p.sizes.forEach(z=>delete z.m);delete p.m;if(p.lab===undefined)p.lab=LAB[p.n]??0});delete v.z;delete v.c.wage;return v}
-const DEF={c:{outer:12000,lining:6000,width:110,loss:15,fee:10,margin:20},
+function upgrade(v){v.prods.forEach(p=>{if(p.sizes)return;p.sizes=SIZES.map(([n,a])=>{const k=Math.sqrt(a),r=x=>Math.round(num(x)*10)/10;return{n,w:r(num(p.w)*k),h:r(num(p.h)*k)}});p.z=v.z??1;delete p.w;delete p.h});v.prods.forEach(p=>{p.sizes.forEach(z=>delete z.m);delete p.m;if(p.lab===undefined)p.lab=LAB[p.n]??0});delete v.z;delete v.c.wage;if(!v.ch){v.ch=[["직거래",0],["온라인몰",v.c.fee??10],["핸드메이드몰",20]];v.chi=1;delete v.c.fee}return v}
+const DEF={c:{outer:12000,lining:6000,width:110,loss:15,margin:20},
 parts:[["지퍼",500],["프레임",1200],["가방끈",2000],["스냅단추",200],["라벨",200],["포장",300]],
 prods:[{n:"동전지갑",w:30,h:15,m:30,s:["프레임","라벨","포장"]},{n:"파우치",w:50,h:25,m:40,s:["지퍼","라벨","포장"]},{n:"에코백",w:90,h:45,m:60,s:["라벨","포장"]},{n:"토트백",w:100,h:50,m:90,s:["스냅단추","라벨","포장"]},{n:"크로스백",w:80,h:45,m:120,s:["지퍼","가방끈","라벨","포장"]}],p:0};
 let d=upgrade(JSON.parse(JSON.stringify(DEF)));
@@ -60,17 +66,18 @@ const cnt=(p,n)=>num((p.q||{})[n]??1),subOf=p=>d.parts.reduce((a,[n,v])=>a+(p.s.
 function stepper(e,step){const box=document.createElement("span");box.className="st";const mk=(t,k,name)=>{const b=document.createElement("button");b.type="button";b.textContent=t;b.setAttribute("aria-label",name);b.onclick=()=>{e.value=Math.max(0,Math.round((num(e.value)+k*step)*10)/10);if(e.oninput)e.oninput()};return b};e.replaceWith(box);box.append(mk("−",-1,"줄이기"),e,mk("+",1,"늘리기"));return box}
 function counts(){const p=d.prods[d.p];$("qtys").textContent="";d.parts.forEach(([n])=>{if(!p.s.includes(n))return;const r=document.createElement("div");r.className="qr";const t=document.createElement("span");t.textContent=n+" 개수";const e=document.createElement("input");e.type="number";e.inputMode="numeric";e.value=cnt(p,n);e.setAttribute("aria-label",n+" 개수");e.oninput=()=>{(p.q=p.q||{})[n]=e.value;calc()};r.append(t,e);$("qtys").append(r);stepper(e,1)})}
 function total(){const p=d.prods[d.p],v=priceOf(p,p.sizes[p.z]),q=num($("qty").value);$("total").textContent=v===null||q<=1?"":`${q}개 합계 ${won(v*q)}`}
-function priceOf(p,z){const c=d.c,r=(num(c.fee)+num(c.margin))/100;if(!num(c.width)||r>=1)return null;
+const feeR=()=>num(d.ch[d.chi][1]);
+function priceOf(p,z){const c=d.c,r=(feeR()+num(c.margin))/100;if(!num(c.width)||r>=1)return null;
 const fab=(num(c.outer)+num(c.lining))*num(z.w)*num(z.h)/(num(c.width)*90)*(1+num(c.loss)/100),sub=subOf(p);return Math.ceil(Math.round((fab+sub+(d.lon?num(p.lab):0))/(1-r))/100)*100}
 function table(){const p=d.prods[d.p];$("pl").textContent="";[p.n+" 가격표",...p.sizes.map(z=>{const v=priceOf(p,z);return z.n+"  "+(v===null?"-":won(v))})].forEach((t,i)=>{const e=document.createElement(i?"div":"b");e.textContent=t;$("pl").append(e)});$("cpm").textContent=""}
 $("cp").onclick=()=>{const p=d.prods[d.p],t=[p.n+" 가격표",...p.sizes.map(z=>{const v=priceOf(p,z);return z.n+" "+(v===null?"-":won(v))})].join("\n"),fail=()=>$("cpm").textContent="복사 실패 · 길게 눌러 복사해 주세요";try{navigator.clipboard.writeText(t).then(()=>$("cpm").textContent="복사됐어요",fail)}catch(e){fail()}};
-let back=null;const keep=()=>{back=JSON.stringify(d);$("undo").style.display="block"};
+let back=null;const keep=()=>{back=JSON.stringify(d);$("undo").style.display="block";$("undo").textContent="↩ 방금 삭제 되돌리기"};
 $("undo").onclick=()=>{if(!back)return;d=JSON.parse(back);back=null;$("undo").style.display="none";top_();fields()};
 function calc(){const c=d.c,p=d.prods[d.p],z=p.sizes[p.z];
 const fab=num(c.width)?(num(c.outer)+num(c.lining))*num(z.w)*num(z.h)/(num(c.width)*90)*(1+num(c.loss)/100):0;
-const sub=subOf(p),lab=d.lon?num(p.lab):0,cost=fab+sub+lab,r=(num(c.fee)+num(c.margin))/100;
+const sub=subOf(p),lab=d.lon?num(p.lab):0,cost=fab+sub+lab,r=(feeR()+num(c.margin))/100;
 $("price").textContent=r<1?won(Math.ceil(Math.round(cost/(1-r))/100)*100):"수수료+이윤을 확인";
-$("detail").textContent=`원단 ${won(fab)} · 부자재 ${won(sub)} · 인건비 ${d.lon?won(lab):"제외"}`+(num(c.fee)<100?` · 최저 ${won(Math.ceil(Math.round(cost/(1-num(c.fee)/100))/100)*100)}`:"");table();total();persist()}
+$("detail").textContent=`원단 ${won(fab)} · 부자재 ${won(sub)} · 인건비 ${d.lon?won(lab):"제외"}`+(feeR()<100?` · 최저 ${won(Math.ceil(Math.round(cost/(1-feeR()/100))/100)*100)}`:"");const pr=r<1?Math.ceil(Math.round(cost/(1-r))/100)*100:0,left=pr*(1-feeR()/100)-fab-sub-lab;$("profit").textContent=pr?`1개 남는 돈 ${won(left)} (판매가의 ${Math.round(left/pr*100)}%)`:"";table();total();persist()}
 let delMode=null;
 function remove(id,i){const p=d.prods[d.p];if(id==="prod"){if(d.prods.length<2)return;keep();d.prods.splice(i,1);if(i<d.p||d.p>=d.prods.length)d.p--}else if(id==="size"){if(p.sizes.length<2)return;keep();p.sizes.splice(i,1);if(i<p.z||p.z>=p.sizes.length)p.z--}else{keep();const n=d.parts[i][0];d.parts.splice(i,1);d.prods.forEach(q=>q.s=q.s.filter(x=>x!==n))}}
 function chips(el,names,on,click,add){el.textContent="";const mk=(t,pr,f)=>{const b=document.createElement("button");b.textContent=t;if(pr!==null)b.setAttribute("aria-pressed",pr);b.onclick=f;el.append(b)};
@@ -78,10 +85,12 @@ const del=delMode===el.id;names.forEach((n,i)=>mk(del?n+" ✕":n,on(i),()=>{if(d
 function openForm(id){const f=$(id),was=f.classList.contains("open");["fp","fz","fs"].forEach(i=>$(i).classList.remove("open"));if(was)return;f.classList.add("open");
 if(id==="fz"){const p=d.prods[d.p],z=p.sizes[p.z];$("zn").value="";$("zw").value=z.w;$("zh").value=z.h;}}
 function top_(){const p=d.prods[d.p];chips($("prod"),d.prods.map(x=>x.n),i=>i===d.p,i=>d.p=i,"fp");chips($("size"),p.sizes.map(x=>x.n),i=>i===p.z,i=>p.z=i,"fz");
-chips($("sub"),d.parts.map(x=>x[0]),i=>p.s.includes(d.parts[i][0]),i=>{const n=d.parts[i][0];p.s=p.s.includes(n)?p.s.filter(x=>x!==n):[...p.s,n]},"fs");counts();labor();calc()}
+chips($("sub"),d.parts.map(x=>x[0]),i=>p.s.includes(d.parts[i][0]),i=>{const n=d.parts[i][0];p.s=p.s.includes(n)?p.s.filter(x=>x!==n):[...p.s,n]},"fs");counts();labor();chips2();calc()}
+function chips2(){const el=$("chan");el.textContent="";d.ch.forEach(([n,v],i)=>{const b=document.createElement("button");b.textContent=n+" "+num(v)+"%";b.setAttribute("aria-pressed",i===d.chi);b.onclick=()=>{d.chi=i;top_();fields()};el.append(b)})}
 function field(el,text,obj,key,type="number",after){const l=document.createElement("label");l.textContent=text;const e=document.createElement("input");e.type=type;if(type==="number")e.inputMode="decimal";e.value=obj[key];e.oninput=()=>{obj[key]=e.value;calc();if(after)after()};l.append(e);el.append(l);if(type==="number")stepper(e,STEP[key]??1);return l}
 function fields(){["common","one","parts"].forEach(i=>$(i).textContent="");const c=d.c,p=d.prods[d.p],z=p.sizes[p.z];
-[["겉감 1마 (원)","outer"],["안감 1마 (원)","lining"],["원단 폭 (cm)","width"],["자투리 손실 (%)","loss"],["판매 수수료 (%)","fee"],["남길 이윤 (%)","margin"]].forEach(([t,k])=>field($("common"),t,c,k));
+[["겉감 1마 (원)","outer"],["안감 1마 (원)","lining"],["원단 폭 (cm)","width"],["자투리 손실 (%)","loss"],["남길 이윤 (%)","margin"]].forEach(([t,k])=>field($("common"),t,c,k));
+const ch=d.ch[d.chi],fl=field($("common"),ch[0]+" 판매 수수료 (%)",{get v(){return ch[1]},set v(x){ch[1]=x}},"v","number",chips2);
 $("pt").textContent=p.n+" · "+z.n;field($("one"),"제품 이름",p,"n","text",top_);field($("one"),"크기 이름",z,"n","text",top_);
 [["재단 가로 (cm)","w"],["재단 세로 (cm)","h"]].forEach(([t,k])=>field($("one"),t,z,k));
 d.parts.forEach((x,i)=>{const l=field($("parts"),x[0],x,1),b=document.createElement("button");b.textContent="✕";b.className="del";b.setAttribute("aria-label",x[0]+" 삭제");b.onclick=e=>{e.preventDefault();keep();d.parts.splice(i,1);d.prods.forEach(q=>q.s=q.s.filter(n=>n!==x[0]));top_();fields()};l.append(b)})}
@@ -94,6 +103,9 @@ $("dz").onclick=()=>{const p=d.prods[d.p];if(p.sizes.length<2)return;keep();p.si
 const STEP={outer:500,lining:500,width:10,1:100};
 document.addEventListener("click",e=>{if(e.target.tagName==="LABEL")e.preventDefault()});
 [["qty",1],["lab",500],["zw",1],["zh",1],["sv",100]].forEach(([i,s])=>stepper($(i),s));$("qty").oninput=total;
+const bm=t=>$("bm").textContent=t;
+$("bk").onclick=()=>{const t=JSON.stringify(d);$("bt").value=t;try{navigator.clipboard.writeText(t).then(()=>bm("복사됐어요. 카톡에 붙여넣어 보관하세요."),()=>bm("아래 내용을 길게 눌러 복사해 주세요."))}catch(e){bm("아래 내용을 길게 눌러 복사해 주세요.")}};
+$("rs").onclick=()=>{try{const v=JSON.parse($("bt").value);if(!v.c||!v.parts||!v.prods.length||!v.prods[0])throw 0;const before=JSON.stringify(d);d=upgrade(v);d.p=d.prods[d.p]?d.p:0;top_();fields();back=before;$("undo").style.display="block";$("undo").textContent="↩ 복원 전으로 되돌리기";bm("복원했어요.")}catch(e){bm("백업 내용이 올바르지 않아요.")}};
 function start(h){load();if(h&&h.d)d=upgrade(h.d);top_();fields();if(h&&h.open)$("set").open=true}
 window.claude?.hot?.snapshot?.(()=>({d,open:$("set").open}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
